@@ -1,0 +1,80 @@
+name: static-analysis
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Report header
+        run: |
+          echo "# Отчёт статического анализа" > report.md
+          echo >> report.md
+          echo "Коммит: $GITHUB_SHA" >> report.md
+          echo >> report.md
+
+      - name: 1. black
+        run: bash ci/check.sh "1. black" black --check --diff src
+
+      - name: 2. flake8
+        run: bash ci/check.sh "2. flake8" flake8 src --extend-ignore=CCR001
+
+      - name: 3. flake8-cognitive-complexity
+        run: bash ci/check.sh "3. flake8-cognitive-complexity" flake8 src --select=CCR001 --max-cognitive-complexity=7
+
+      - name: 4. pyrefly
+        run: bash ci/check.sh "4. pyrefly" pyrefly check
+
+      - name: 5. vulture
+        run: bash ci/check.sh "5. vulture" vulture src vulture_whitelist.py
+
+      - name: 6. bandit
+        run: bash ci/check.sh "6. bandit" bandit -r src
+
+      - name: Start server
+        run: |
+          cd server
+          tail -f /dev/null | java -jar HomeTask04Java.jar > ../server.log 2>&1 &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+              -H "Content-Type: application/json" \
+              -d '{"login":"","password":""}' http://localhost:7000/login)
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 1
+          done
+          cat ../server.log
+          exit 1
+
+      - name: 7. pytest
+        env:
+          SERVER_URL: http://localhost:7000
+        run: bash ci/check.sh "7. pytest" python -m pytest -v
+
+      - name: Publish report
+        if: always()
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-report
+          path: report.md
