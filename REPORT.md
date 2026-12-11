@@ -1,6 +1,6 @@
 # ДЗ 6. Статический анализ и CI - аналитическая часть
 
-Фактическая часть - artifact `static-analysis-report` (файл `report.md`) из GitHub Actions, тот же текст в Summary запуска.
+Фактическая часть - artifact `static-analysis-report` (файл `ci-report.md`) из GitHub Actions, тот же текст в Summary запуска.
 
 ## Итог
 
