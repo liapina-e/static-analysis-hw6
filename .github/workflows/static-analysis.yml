@@ -53,15 +53,9 @@ jobs:
         run: |
           cd server
           tail -f /dev/null | java -jar HomeTask04Java.jar > ../server.log 2>&1 &
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
-              -H "Content-Type: application/json" \
-              -d '{"login":"","password":""}' http://localhost:7000/login)
-            if [ "$code" = "200" ]; then exit 0; fi
-            sleep 1
-          done
-          cat ../server.log
-          exit 1
+          curl -s -f --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null \
+            -X POST -H "Content-Type: application/json" \
+            -d '{"login":"","password":""}' http://localhost:7000/login
 
       - name: 7. pytest
         env:
